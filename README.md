@@ -17,18 +17,18 @@ path_to_backup;HH:MM;backup_name
 Example:
 
 ```bash
-uv run ./backup_manager.py create "testing;16:07;backup_test"
+uv run manager create "testing;16:07;backup_test"
 ```
 
 ## Commands
 
 ```bash
-uv run ./backup_manager.py create "path;HH:MM;backup_name"
-uv run ./backup_manager.py list
-uv run ./backup_manager.py delete 0
-uv run ./backup_manager.py start
-uv run ./backup_manager.py stop
-uv run ./backup_manager.py backups
+uv run manager create "path;HH:MM;backup_name"
+uv run manager list
+uv run manager delete 0
+uv run manager start
+uv run manager stop
+uv run manager backups
 ```
 
 Backups are saved in `./backups`.
@@ -59,12 +59,12 @@ Manual quick test:
 rm -rf logs backups backup_schedules.txt testing .backup_service.pid
 mkdir testing
 touch testing/file1 testing/file2
-uv run ./backup_manager.py create "testing;$(date +%H:%M);backup_test"
-uv run ./backup_manager.py start
+uv run manager create "testing;$(date +%H:%M);backup_test"
+uv run manager start
 sleep 3
-uv run ./backup_manager.py backups
+uv run manager backups
 tar -tf backups/backup_test.tar
-uv run ./backup_manager.py stop
+uv run manager stop
 ```
 
 ## Requirements

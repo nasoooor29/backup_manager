@@ -46,7 +46,7 @@ assert_contains() {
 }
 
 cleanup() {
-    uv run ./backup_manager.py stop >/dev/null 2>&1 || true
+    uv run manager stop >/dev/null 2>&1 || true
     rm -rf logs backups backup_schedules.txt testing testing2 zip_source zip_source.zip .backup_service.pid
 }
 
@@ -54,11 +54,11 @@ print_step "Fresh environment"
 cleanup
 
 print_step "Required scripts exist"
-assert_file_exists "backup_manager.py" "backup_manager.py is present"
-assert_file_exists "backup_service.py" "backup_service.py is present"
+assert_file_exists "src/manager.py" "manager entrypoint is present"
+assert_file_exists "src/service.py" "service entrypoint is present"
 
 print_step "Create first schedule"
-uv run ./backup_manager.py create "test2;18:15;backup_test2"
+uv run manager create "test2;18:15;backup_test2"
 assert_file_exists "backup_schedules.txt" "backup_schedules.txt was created"
 if [ "$(cat backup_schedules.txt 2>/dev/null)" = "test2;18:15;backup_test2" ]; then
     pass "schedule format is correct"
@@ -67,23 +67,23 @@ else
 fi
 
 print_step "Stop while service is not running"
-uv run ./backup_manager.py stop
+uv run manager stop
 assert_dir_exists "logs" "logs directory was created"
 assert_file_exists "logs/backup_manager.log" "backup_manager.log was created"
 assert_contains "logs/backup_manager.log" "Error: can't stop backup_service" "stop error was logged"
 
 print_step "Create, list, and delete schedules"
-uv run ./backup_manager.py create "test3;18:16;backup_test3"
-uv run ./backup_manager.py create "test4;18:17;backup_test4"
-list_output="$(uv run ./backup_manager.py list)"
+uv run manager create "test3;18:16;backup_test3"
+uv run manager create "test4;18:17;backup_test4"
+list_output="$(uv run manager list)"
 printf '%s\n' "$list_output"
 if printf '%s\n' "$list_output" | grep -q "0: test2;18:15;backup_test2" && printf '%s\n' "$list_output" | grep -q "2: test4;18:17;backup_test4"; then
     pass "list shows schedules with indexes"
 else
     fail "list shows schedules with indexes"
 fi
-uv run ./backup_manager.py delete 1
-list_output="$(uv run ./backup_manager.py list)"
+uv run manager delete 1
+list_output="$(uv run manager list)"
 printf '%s\n' "$list_output"
 if printf '%s\n' "$list_output" | grep -q "1: test4;18:17;backup_test4" && ! printf '%s\n' "$list_output" | grep -q "test3;18:16;backup_test3"; then
     pass "delete removes index and reindexes list"
@@ -92,16 +92,16 @@ else
 fi
 
 print_step "Start service and duplicate start error"
-uv run ./backup_manager.py start
+uv run manager start
 sleep 1
-if ps -ef | grep "[b]ackup_service.py" >/dev/null; then
-    pass "backup_service.py process is running"
+if [ -f .backup_service.pid ] && ps -p "$(cat .backup_service.pid)" >/dev/null; then
+    pass "backup service process is running"
 else
-    fail "backup_service.py process is running"
+    fail "backup service process is running"
 fi
-uv run ./backup_manager.py start
+uv run manager start
 assert_contains "logs/backup_manager.log" "Error: backup_service already running" "duplicate start error was logged"
-uv run ./backup_manager.py stop
+uv run manager stop
 sleep 1
 
 print_step "Create a backup for the current minute"
@@ -109,11 +109,11 @@ cleanup
 mkdir -p testing testing2
 touch testing/file1 testing/file2 testing/file3
 current_time="$(date +%H:%M)"
-uv run ./backup_manager.py create "testing;${current_time};backup_test"
-uv run ./backup_manager.py create "testing2;00:00;passed_time_backup"
-uv run ./backup_manager.py start
+uv run manager create "testing;${current_time};backup_test"
+uv run manager create "testing2;00:00;passed_time_backup"
+uv run manager start
 sleep 3
-backups_output="$(uv run ./backup_manager.py backups)"
+backups_output="$(uv run manager backups)"
 printf '%s\n' "$backups_output"
 if printf '%s\n' "$backups_output" | grep -q "backup_test.tar"; then
     pass "current-minute backup was created"
@@ -130,7 +130,7 @@ if tar -tf backups/backup_test.tar | grep -q "testing/file1"; then
 else
     fail "tar archive contains original files"
 fi
-uv run ./backup_manager.py stop
+uv run manager stop
 sleep 1
 
 print_step "Create a backup that contains a zip file"
@@ -139,26 +139,26 @@ mkdir -p zip_source/folder
 printf 'audit data\n' >zip_source/folder/file.txt
 zip -qr zip_source.zip zip_source
 current_time="$(date +%H:%M)"
-uv run ./backup_manager.py create "zip_source.zip;${current_time};zip_backup"
-uv run ./backup_manager.py start
+uv run manager create "zip_source.zip;${current_time};zip_backup"
+uv run manager start
 sleep 3
 if [ -f backups/zip_backup.tar ] && tar -tf backups/zip_backup.tar | grep -q "zip_source.zip"; then
     pass "zip file backup was created successfully"
 else
     fail "zip file backup was created successfully"
 fi
-uv run ./backup_manager.py stop
+uv run manager stop
 sleep 1
 
 print_step "Error handling"
 cleanup
-uv run ./backup_manager.py invalid_command
-uv run ./backup_manager.py stop
-uv run ./backup_manager.py create "wrong_format"
-uv run ./backup_manager.py backups
-uv run ./backup_manager.py start
+uv run manager invalid_command
+uv run manager stop
+uv run manager create "wrong_format"
+uv run manager backups
+uv run manager start
 sleep 1
-uv run ./backup_manager.py start
+uv run manager start
 sleep 1
 assert_contains "logs/backup_manager.log" "Error: unknown instruction" "unknown instruction was logged"
 assert_contains "logs/backup_manager.log" "Error: can't stop backup_service" "stop without service was logged"
@@ -166,7 +166,7 @@ assert_contains "logs/backup_manager.log" "Error: malformed schedule: wrong_form
 assert_contains "logs/backup_manager.log" "Error: can't find backups directory" "missing backups directory was logged"
 assert_contains "logs/backup_manager.log" "Error: backup_service already running" "already running was logged"
 assert_contains "logs/backup_service.log" "Error: cannot open backup_schedules" "missing schedules file was logged by service"
-uv run ./backup_manager.py stop
+uv run manager stop
 
 print_step "Summary"
 printf 'Passed: %s\nFailed: %s\n' "$pass_count" "$fail_count"

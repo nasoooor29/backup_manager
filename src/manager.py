@@ -2,54 +2,10 @@ import os
 import signal
 import subprocess
 import sys
-from datetime import datetime
-from pathlib import Path
 
+from src.utils import BACKUPS_DIR, PID_FILE, ROOT, SCHEDULES_FILE, SERVICE_FILE, get_logger, parse_schedule
 
-ROOT = Path(__file__).resolve().parent
-LOG_DIR = ROOT / "logs"
-BACKUPS_DIR = ROOT / "backups"
-SCHEDULES_FILE = ROOT / "backup_schedules.txt"
-SERVICE_FILE = ROOT / "backup_service.py"
-PID_FILE = ROOT / ".backup_service.pid"
-MANAGER_LOG = LOG_DIR / "backup_manager.log"
-
-
-def timestamp():
-    return datetime.now().strftime("[%d/%m/%Y %H:%M]")
-
-
-def log(message):
-    try:
-        LOG_DIR.mkdir(exist_ok=True)
-        with MANAGER_LOG.open("a", encoding="utf-8") as log_file:
-            log_file.write(f"{timestamp()} {message}\n")
-    except Exception:
-        pass
-
-
-def parse_schedule(schedule):
-    try:
-        parts = schedule.split(";")
-        if len(parts) != 3:
-            return None
-
-        source, backup_time, backup_name = [part.strip() for part in parts]
-        if not source or not backup_time or not backup_name:
-            return None
-
-        hour_text, minute_text = backup_time.split(":")
-        if len(hour_text) != 2 or len(minute_text) != 2:
-            return None
-
-        hour = int(hour_text)
-        minute = int(minute_text)
-        if hour < 0 or hour > 23 or minute < 0 or minute > 59:
-            return None
-
-        return f"{source};{backup_time};{backup_name}"
-    except Exception:
-        return None
+log = get_logger("backup_manager.log")
 
 
 def is_service_running():
@@ -112,10 +68,12 @@ def create_schedule(schedule):
         if parsed_schedule is None:
             log(f"Error: malformed schedule: {schedule}")
             return
+        source, backup_time, backup_name = parsed_schedule
+        schedule_line = f"{source};{backup_time};{backup_name}"
 
         with SCHEDULES_FILE.open("a", encoding="utf-8") as schedules_file:
-            schedules_file.write(f"{parsed_schedule}\n")
-        log(f"New schedule added: {parsed_schedule}")
+            schedules_file.write(f"{schedule_line}\n")
+        log(f"New schedule added: {schedule_line}")
     except Exception:
         log(f"Error: malformed schedule: {schedule}")
 

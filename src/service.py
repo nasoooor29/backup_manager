@@ -3,56 +3,18 @@ import sys
 import tarfile
 import time
 from datetime import datetime
-from pathlib import Path
 
+from src.utils import BACKUPS_DIR, ROOT, SCHEDULES_FILE, get_logger, parse_schedule
 
-ROOT = Path(__file__).resolve().parent
-LOG_DIR = ROOT / "logs"
-BACKUPS_DIR = ROOT / "backups"
-SCHEDULES_FILE = ROOT / "backup_schedules.txt"
-SERVICE_LOG = LOG_DIR / "backup_service.log"
+log = get_logger("backup_service.log")
 SLEEP_SECONDS = 45
 
 running = True
 
 
-def timestamp():
-    return datetime.now().strftime("[%d/%m/%Y %H:%M]")
-
-
-def log(message):
-    try:
-        LOG_DIR.mkdir(exist_ok=True)
-        with SERVICE_LOG.open("a", encoding="utf-8") as log_file:
-            log_file.write(f"{timestamp()} {message}\n")
-    except Exception:
-        pass
-
-
 def stop_service(signum, frame):
     global running
     running = False
-
-
-def parse_schedule(schedule):
-    try:
-        parts = schedule.strip().split(";")
-        if len(parts) != 3:
-            return None
-
-        source, backup_time, backup_name = [part.strip() for part in parts]
-        if not source or not backup_time or not backup_name:
-            return None
-
-        hour_text, minute_text = backup_time.split(":")
-        hour = int(hour_text)
-        minute = int(minute_text)
-        if hour < 0 or hour > 23 or minute < 0 or minute > 59:
-            return None
-
-        return source, backup_time, backup_name
-    except Exception:
-        return None
 
 
 def load_schedules():
