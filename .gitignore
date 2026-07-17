@@ -8,3 +8,13 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Backup manager runtime files
+logs/
+backups/
+backup_schedules.txt
+.backup_service.pid
+testing/
+testing2/
+zip_source/
+zip_source.zip
