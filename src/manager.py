@@ -1,3 +1,4 @@
+import argparse
 import os
 import signal
 import subprocess
@@ -6,6 +7,11 @@ import sys
 from src.utils import BACKUPS_DIR, PID_FILE, ROOT, SCHEDULES_FILE, SERVICE_FILE, get_logger, parse_schedule
 
 log = get_logger("backup_manager.log")
+
+
+class ManagerArgumentParser(argparse.ArgumentParser):
+    def error(self, message):
+        raise ValueError(message)
 
 
 def is_service_running():
@@ -126,25 +132,40 @@ def list_backups():
 
 def main():
     try:
-        if len(sys.argv) < 2:
+        parser = ManagerArgumentParser(prog="manager", add_help=False)
+        subcommands = parser.add_subparsers(dest="command")
+
+        subcommands.add_parser("start", add_help=False)
+        subcommands.add_parser("stop", add_help=False)
+        subcommands.add_parser("list", add_help=False)
+        subcommands.add_parser("backups", add_help=False)
+
+        create = subcommands.add_parser("create", add_help=False)
+        create.add_argument("schedule")
+
+        delete = subcommands.add_parser("delete", add_help=False)
+        delete.add_argument("index")
+
+        args = parser.parse_args()
+        if args.command is None:
             log("Error: unknown instruction")
             return
 
-        command = sys.argv[1]
-        if command == "start" and len(sys.argv) == 2:
-            start_service()
-        elif command == "stop" and len(sys.argv) == 2:
-            stop_service()
-        elif command == "create" and len(sys.argv) == 3:
-            create_schedule(sys.argv[2])
-        elif command == "list" and len(sys.argv) == 2:
-            list_schedules()
-        elif command == "delete" and len(sys.argv) == 3:
-            delete_schedule(sys.argv[2])
-        elif command == "backups" and len(sys.argv) == 2:
-            list_backups()
-        else:
-            log("Error: unknown instruction")
+        match args.command:
+            case "start":
+                start_service()
+            case "stop":
+                stop_service()
+            case "create":
+                create_schedule(args.schedule)
+            case "list":
+                list_schedules()
+            case "delete":
+                delete_schedule(args.index)
+            case "backups":
+                list_backups()
+            case _:
+                log("Error: unknown instruction")
     except Exception:
         log("Error: unknown instruction")
 
